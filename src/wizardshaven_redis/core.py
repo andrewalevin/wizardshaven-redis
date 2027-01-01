@@ -107,19 +107,36 @@ class WizardsHavenRedis:
             result[key] = json.loads(self.protego.decrypt(value))
         return result
 
+    async def _ensure_padding(self) -> None:
+        """Keep at least the configured number of opaque set members."""
+        if not self.padding:
+            return
+        lock = self.redis.lock(f"{self.phoenix_guards_key}:padding-lock", timeout=10, blocking_timeout=5)
+        async with lock:
+            count = await self.redis.scard(self.phoenix_guards_key)
+            missing = max(0, self.padding - count)
+            if missing:
+                # Digests are 64-character hex strings; padding uses the same
+                # shape but is random and cannot be mistaken for an identifier.
+                await self.redis.sadd(self.phoenix_guards_key, *(secrets.token_hex(32) for _ in range(missing)))
+
     async def add_phoenix_guard(self, identifier: str) -> str:
         """Store a protected identifier and return its HMAC digest."""
         digest = self.protego.hash(identifier)
         await self.redis.sadd(self.phoenix_guards_key, digest)
+        await self._ensure_padding()
         return digest
 
     async def has_phoenix_guard(self, identifier: str) -> bool:
         """Check whether an identifier is registered as a Phoenix Guard."""
+        await self._ensure_padding()
         return bool(await self.redis.sismember(self.phoenix_guards_key, self.protego.hash(identifier)))
 
     async def remove_phoenix_guard(self, identifier: str) -> bool:
         """Remove a protected identifier."""
-        return bool(await self.redis.srem(self.phoenix_guards_key, self.protego.hash(identifier)))
+        removed = bool(await self.redis.srem(self.phoenix_guards_key, self.protego.hash(identifier)))
+        await self._ensure_padding()
+        return removed
 
     async def close(self) -> None:
         """Close the Redis connection pool."""
