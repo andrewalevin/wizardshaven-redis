@@ -125,3 +125,19 @@ async def test_phoenix_guards_require_key(redis_client):
         await storage.promote_to_phoenix_guard("user-123")
     with pytest.raises(ValueError, match="encryption_key"):
         await storage.is_in_phoenix_guard("user-123")
+
+@pytest.mark.asyncio
+async def test_invalid_identifiers_are_rejected(redis_client):
+    storage = WizardsHavenRedis(
+        redis_client,
+        protego=ProtegoMaxima(encryption_key=Fernet.generate_key()),
+    )
+    with pytest.raises(ValueError):
+        await storage.save_wizard(-1, name="Invalid")
+    with pytest.raises(TypeError):
+        await storage.save_wizard(True, name="Invalid")
+    with pytest.raises(ValueError):
+        await storage.promote_to_phoenix_guard("")
+    with pytest.raises(ValueError):
+        await storage.is_in_phoenix_guard(-1)
+
