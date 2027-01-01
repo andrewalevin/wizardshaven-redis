@@ -214,8 +214,8 @@ class WizardsHavenRedis:
         """Check whether an identifier belongs to the Phoenix Guard set."""
         if self.protego.hash_key is None:
             raise ValueError("ProtegoMaxima requires encryption_key for Phoenix Guards")
-        await self._ensure_padding()
         normalized_id = self._normalize_identifier(identifier)
+        await self._ensure_padding()
         return bool(await self.redis.sismember(self.phoenix_guards_key, self.protego.hash(normalized_id)))
 
     async def remove_phoenix_guard(self, identifier: str | int) -> bool:
