@@ -84,16 +84,20 @@ class WizardsHavenRedis:
         self.phoenix_guards_key = f"{self.namespace}:phoenix-guards"
 
     @staticmethod
+    def _normalize_identifier(identifier: int | str, name: str = "identifier") -> str:
+        if isinstance(identifier, bool) or not isinstance(identifier, (int, str)):
+            raise TypeError(f"{name} must be a string or a non-negative integer")
+        if isinstance(identifier, int):
+            if identifier < 0:
+                raise ValueError(f"{name} must be non-negative")
+            return str(identifier)
+        if not identifier:
+            raise ValueError(f"{name} must not be empty")
+        return identifier
+
+    @staticmethod
     def _normalize_wizard_id(wizard_id: int | str) -> str:
-        if isinstance(wizard_id, bool) or not isinstance(wizard_id, (int, str)):
-            raise TypeError("wizard_id must be a string or a non-negative integer")
-        if isinstance(wizard_id, int):
-            if wizard_id < 0:
-                raise ValueError("wizard_id must be non-negative")
-            return str(wizard_id)
-        if not wizard_id:
-            raise ValueError("wizard_id must not be empty")
-        return wizard_id
+        return WizardsHavenRedis._normalize_identifier(wizard_id, "wizard_id")
 
     def _wizard_storage_key(self, wizard_id: str) -> str:
         if self.protego.hash_key is not None:
@@ -200,7 +204,8 @@ class WizardsHavenRedis:
         """Add an identifier to the Phoenix Guard set and return its digest."""
         if self.protego.hash_key is None:
             raise ValueError("ProtegoMaxima requires encryption_key for Phoenix Guards")
-        digest = self.protego.hash(str(identifier))
+        normalized_id = self._normalize_identifier(identifier)
+        digest = self.protego.hash(normalized_id)
         await self.redis.sadd(self.phoenix_guards_key, digest)
         await self._ensure_padding()
         return digest
@@ -210,13 +215,15 @@ class WizardsHavenRedis:
         if self.protego.hash_key is None:
             raise ValueError("ProtegoMaxima requires encryption_key for Phoenix Guards")
         await self._ensure_padding()
-        return bool(await self.redis.sismember(self.phoenix_guards_key, self.protego.hash(str(identifier))))
+        normalized_id = self._normalize_identifier(identifier)
+        return bool(await self.redis.sismember(self.phoenix_guards_key, self.protego.hash(normalized_id)))
 
     async def remove_phoenix_guard(self, identifier: str | int) -> bool:
         """Remove an identifier from the Phoenix Guard set."""
         if self.protego.hash_key is None:
             raise ValueError("ProtegoMaxima requires encryption_key for Phoenix Guards")
-        removed = bool(await self.redis.srem(self.phoenix_guards_key, self.protego.hash(str(identifier))))
+        normalized_id = self._normalize_identifier(identifier)
+        removed = bool(await self.redis.srem(self.phoenix_guards_key, self.protego.hash(normalized_id)))
         await self._ensure_padding()
         return removed
 
