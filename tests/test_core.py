@@ -56,6 +56,7 @@ async def test_workspace_key_names_are_private_and_hashed_but_namespace_is_not(r
     assert storage._redis_wizards_key == f"my-workspace:{storage._protego.hash('wizards')}"
     assert storage._redis_phoenix_guards_key == f"my-workspace:{storage._protego.hash('phoenix-guards')}"
     assert storage.namespace == "my-workspace"
+    assert not hasattr(storage, "protego")
     assert not hasattr(storage, "wizards_key")
     assert not hasattr(storage, "phoenix_guards_key")
 
