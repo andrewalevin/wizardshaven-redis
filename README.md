@@ -14,12 +14,15 @@ python -m pip install wizardshaven-redis
 import os
 
 from redis.asyncio import Redis
-from wizardshaven_redis import ProtegoMaxima, WizardsHavenRedis
+from wizardshaven_redis import WizardsHavenRedis
 
 async def main():
     redis = Redis.from_url("redis://localhost:6379/0", decode_responses=True)
-    protego = ProtegoMaxima(os.environ.get("WIZARDS_HAVEN_KEY"))
-    storage = WizardsHavenRedis(redis, namespace="my-app", protego=protego)
+    storage = WizardsHavenRedis(
+        redis,
+        namespace="my-app",
+        encryption_key=os.environ.get("WIZARDS_HAVEN_KEY"),
+    )
 
     await storage.save_wizard("wizard-42", name="Merlin", rank="archmage")
     wizard = await storage.get_wizard("wizard-42")
@@ -30,17 +33,15 @@ async def main():
     await storage.close()
 ```
 
-Generate a Fernet key with `ProtegoMaxima.generate_key()`. Keep it outside
-source control, for example in an environment variable or a secret manager.
-
-## ProtegoMaxima
-
-`ProtegoMaxima(encryption_key=None)` accepts one optional key. When supplied,
-it enables Fernet encryption and HMAC-SHA256 hashing. The HMAC key is derived
-using the existing `b"phoenix-guards"` context. When no key is supplied,
-`encrypt()`, `decrypt()`, and `hash()` return the input as a string.
+Generate a Fernet key with `WizardsHavenRedis`'s helper class
+`ProtegoMaxima.generate_key()`. Keep it outside source control, for example
+in an environment variable or a secret manager.
 
 ## WizardsHavenRedis
+
+Pass `encryption_key` to enable encryption and HMAC hashing. When omitted,
+payloads and identifiers are stored without encryption or hashing, and Redis
+padding is disabled.
 
 - `save_wizard(wizard_id, **fields)`
 - `get_wizard(wizard_id)`
@@ -53,9 +54,9 @@ using the existing `b"phoenix-guards"` context. When no key is supplied,
 
 Any wizard ID can be passed; it is converted to `str`. With an encryption
 key, wizard IDs are stored as HMAC digests and payloads are encrypted. The
-original ID is stored as the `wizard_id` payload field so `get_all_wizards()`
-can return records under their original IDs. The `wizard_id` field is omitted
-from returned payloads.
+original ID is stored as the `wizard_id` payload field so
+`get_all_wizards()` can return records under their original IDs. The
+`wizard_id` field is omitted from returned payloads.
 
 With a key configured, Redis key suffixes are also HMAC-hashed. The workspace
 namespace itself remains readable, for example
@@ -65,7 +66,29 @@ Each payload gets a random number of internal fields. Their names begin with
 `_` and are filtered from returned data. Fields beginning with `_` are
 reserved for internal use.
 
-Padding defaults can be changed per instance:
+### Redis padding
+
+When encryption is enabled, both Redis collections receive random decoy
+entries. The default target is 10,000 entries per collection. Padding grows
+quickly when a collection is small, then tapers logarithmically as it
+approaches the target. A random factor varies the amount added on each pass.
+Decoy wizard records are encrypted and excluded from `get_all_wizards()`.
+
+The target and random variation can be configured:
+
+```python
+storage = WizardsHavenRedis(
+    redis,
+    encryption_key=os.environ["WIZARDS_HAVEN_KEY"],
+    redis_padding_target=10_000,
+    redis_padding_randomness=0.5,
+)
+```
+
+Set `redis_padding_target=0` to disable Redis collection padding while
+keeping encryption enabled.
+
+Payload padding defaults can also be changed per instance:
 
 ```python
 storage = WizardsHavenRedis(
@@ -75,9 +98,6 @@ storage = WizardsHavenRedis(
     payload_padding_value_bytes=16,
 )
 ```
-
-The optional `padding` argument maintains a minimum number of random members
-in the Phoenix Guard Redis set.
 
 ## Requirements
 
