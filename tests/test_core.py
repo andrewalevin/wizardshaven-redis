@@ -143,7 +143,11 @@ async def test_payload_padding_can_be_configured(redis_client):
     )
     await storage.save_wizard("wizard-1", name="Merlin")
 
-    payload = json.loads(await redis_client.hget(storage._redis_wizards_key, "wizard-1"))
+    encrypted_payload = await redis_client.hget(
+        storage._redis_wizards_key,
+        storage._protego.hash("wizard-1"),
+    )
+    payload = json.loads(storage._protego.decrypt(encrypted_payload))
     padding_fields = [key for key in payload if key.startswith("_")]
     assert len(padding_fields) == 4
     assert all(len(value) >= 40 for key, value in payload.items() if key.startswith("_"))
