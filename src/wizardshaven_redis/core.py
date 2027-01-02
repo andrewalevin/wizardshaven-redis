@@ -132,34 +132,26 @@ class WizardsHavenRedis:
         if not self._encryption_enabled or not self.redis_padding_target:
             return
 
-        lock = self.redis.lock(f"{self._redis_wizards_key}:padding-lock", timeout=30, blocking_timeout=10)
-        async with lock:
-            current = await self.redis.hlen(self._redis_wizards_key)
-            count = self._redis_padding_count(current)
-            if not count:
-                return
+        current = await self.redis.hlen(self._redis_wizards_key)
+        count = self._redis_padding_count(current)
+        if not count:
+            return
 
-            records = {}
-            for _ in range(count):
-                padding_id = secrets.token_hex(32)
-                payload = json.dumps({"_padding": True}, separators=(",", ":"))
-                records[padding_id] = self._protego.encrypt(payload)
-
-            await self.redis.hset(self._redis_wizards_key, mapping=records)
+        payload = self._protego.encrypt(json.dumps({"_padding": True}, separators=(",", ":")))
+        records = {secrets.token_hex(32): payload for _ in range(count)}
+        await self.redis.hset(self._redis_wizards_key, mapping=records)
 
     async def _pad_phoenix_guards(self) -> None:
         if not self._encryption_enabled or not self.redis_padding_target:
             return
 
-        lock = self.redis.lock(f"{self._redis_phoenix_guards_key}:padding-lock", timeout=30, blocking_timeout=10)
-        async with lock:
-            current = await self.redis.scard(self._redis_phoenix_guards_key)
-            count = self._redis_padding_count(current)
-            if count:
-                await self.redis.sadd(
-                    self._redis_phoenix_guards_key,
-                    *(secrets.token_hex(32) for _ in range(count)),
-                )
+        current = await self.redis.scard(self._redis_phoenix_guards_key)
+        count = self._redis_padding_count(current)
+        if count:
+            await self.redis.sadd(
+                self._redis_phoenix_guards_key,
+                *(secrets.token_hex(32) for _ in range(count)),
+            )
 
     async def save_wizard(self, wizard_id: Any, **fields: Any) -> None:
         """Create or replace a wizard record."""
