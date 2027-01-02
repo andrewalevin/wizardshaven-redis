@@ -33,6 +33,22 @@ def test_without_key_encrypt_decrypt_and_hash_are_passthrough():
     assert protego.hash(123) == "123"
 
 
+@pytest.mark.parametrize("key", ["my-simple-password", b"arbitrary-bytes", "ключ с пробелами"])
+def test_arbitrary_encryption_keys_are_normalized(key):
+    protego = ProtegoMaxima(key)
+    encrypted = protego.encrypt("secret")
+
+    assert encrypted != "secret"
+    assert protego.decrypt(encrypted) == "secret"
+    assert protego.hash("wizard-1") != "wizard-1"
+
+
+def test_valid_fernet_key_remains_compatible():
+    key = Fernet.generate_key()
+    protego = ProtegoMaxima(key)
+    assert protego._fernet.decrypt(protego.encrypt("secret").encode()) == b"secret"
+
+
 def test_hash_is_stable_and_hex():
     protego = ProtegoMaxima(Fernet.generate_key())
     digest = protego.hash("wizard-1")
@@ -102,6 +118,8 @@ async def test_without_encryption_uses_plain_redis_keys_and_ids(redis_client):
     assert storage._redis_wizards_key == "workspace:wizards"
     assert await redis_client.hget(storage._redis_wizards_key, "wizard-1")
     assert await redis_client.hlen(storage._redis_wizards_key) == 1
+    payload = json.loads(await redis_client.hget(storage._redis_wizards_key, "wizard-1"))
+    assert payload["wizard_id"] == "wizard-1"
     assert await storage.get_wizard("wizard-1") == {"name": "Merlin"}
 
 
