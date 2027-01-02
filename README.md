@@ -52,11 +52,18 @@ padding is disabled.
 - `remove_phoenix_guard(identifier)`
 - `close()`
 
-Any wizard ID can be passed; it is converted to `str`. With an encryption
-key, wizard IDs are stored as HMAC digests and payloads are encrypted. The
-original ID is stored as the `wizard_id` payload field so
-`get_all_wizards()` can return records under their original IDs. The
-`wizard_id` field is omitted from returned payloads.
+Any wizard ID can be passed; it is converted to `str`. The original ID is
+always stored in the `wizard_id` payload field, whether encryption is enabled
+or not. With an encryption key, the Redis hash field uses an HMAC digest and
+the payload (including the original ID) is encrypted. This lets
+`get_all_wizards()` recover the original identifiers without relying on the
+hashed Redis field name. The `wizard_id` field is omitted from returned
+payloads.
+
+The encryption key can be any string or bytes. Valid Fernet keys are used
+directly for compatibility; any other value is converted to a SHA-256 digest
+and URL-safe Base64 encoded to produce a valid Fernet key. Use the same input
+key to access previously stored encrypted data.
 
 With a key configured, Redis key suffixes are also HMAC-hashed. The workspace
 namespace itself remains readable, for example
