@@ -105,6 +105,9 @@ class WizardsHavenRedis:
         self._redis_phoenix_guards_key = f"{self.namespace}:{self._protego.hash('phoenix-guards')}"
 
     def _enchant_payload(self, payload: dict[str, Any]) -> None:
+        if not self._encryption_enabled:
+            return
+
         count = secrets.randbelow(
             self.payload_padding_max_fields - self.payload_padding_min_fields + 1
         ) + self.payload_padding_min_fields
@@ -120,7 +123,7 @@ class WizardsHavenRedis:
         return {
             key: value
             for key, value in payload.items()
-            if not key.startswith("_") and key != "wizard_id"
+            if not key.startswith("_")
         }
 
     def _redis_padding_count(self, current: int) -> int:
