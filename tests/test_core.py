@@ -96,9 +96,9 @@ async def test_wizard_ids_and_payload_are_protected(redis_client):
     assert await storage.get_wizard("wizard-42") == {
         "wizard_id": "wizard-42", "name": "Merlin", "rank": "archmage"
     }
-    assert await storage.get_all_wizards() == {
-        "wizard-42": {"wizard_id": "wizard-42", "name": "Merlin", "rank": "archmage"}
-    }
+    assert await storage.get_wizards() == [
+        {"wizard_id": "wizard-42", "name": "Merlin", "rank": "archmage"}
+    ]
 
 
 @pytest.mark.asyncio
@@ -109,7 +109,9 @@ async def test_any_wizard_id_is_converted_to_string(redis_client):
     await storage.save_wizard(wizard_id, name="Merlin")
 
     assert await storage.get_wizard(wizard_id) == {"wizard_id": str(wizard_id), "name": "Merlin"}
-    assert str(wizard_id) in await storage.get_all_wizards()
+    assert await storage.get_wizards() == [
+        {"wizard_id": str(wizard_id), "name": "Merlin"}
+    ]
 
 
 @pytest.mark.asyncio
@@ -123,9 +125,9 @@ async def test_without_encryption_uses_plain_redis_keys_and_ids(redis_client):
     payload = json.loads(await redis_client.hget(storage._redis_wizards_key, "wizard-1"))
     assert payload["wizard_id"] == "wizard-1"
     assert await storage.get_wizard("wizard-1") == {"wizard_id": "wizard-1", "name": "Merlin"}
-    assert await storage.get_all_wizards() == {
-        "wizard-1": {"wizard_id": "wizard-1", "name": "Merlin"}
-    }
+    assert await storage.get_wizards() == [
+        {"wizard_id": "wizard-1", "name": "Merlin"}
+    ]
     assert not any(key.startswith("_") for key in payload)
 
 
@@ -178,11 +180,11 @@ async def test_redis_padding_grows_logarithmically_and_is_hidden(redis_client):
     assert counts[0] > 1
     assert counts[0] < counts[1] < counts[2] <= 100
     assert counts[2] >= 90
-    assert await storage.get_all_wizards() == {
-        "wizard-1": {"wizard_id": "wizard-1", "name": "Merlin"},
-        "wizard-2": {"wizard_id": "wizard-2", "name": "Merlin"},
-        "wizard-3": {"wizard_id": "wizard-3", "name": "Merlin"},
-    }
+    assert await storage.get_wizards() == [
+        {"wizard_id": "wizard-1", "name": "Merlin"},
+        {"wizard_id": "wizard-2", "name": "Merlin"},
+        {"wizard_id": "wizard-3", "name": "Merlin"},
+    ]
 
     await storage.promote_to_phoenix_guard("user-1")
     guard_count = await redis_client.scard(storage._redis_phoenix_guards_key)
