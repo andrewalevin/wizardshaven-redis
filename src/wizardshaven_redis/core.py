@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import base64
 import hashlib
 import hmac
 import json
@@ -22,8 +23,14 @@ class ProtegoMaxima:
         self._hash_key = None
 
         if encryption_key is not None:
-            key = encryption_key.encode("ascii") if isinstance(encryption_key, str) else encryption_key
-            self._fernet = Fernet(key)
+            key = encryption_key.encode("utf-8") if isinstance(encryption_key, str) else bytes(encryption_key)
+
+            try:
+                self._fernet = Fernet(key)
+            except (TypeError, ValueError):
+                key = base64.urlsafe_b64encode(hashlib.sha256(key).digest())
+                self._fernet = Fernet(key)
+
             self._hash_key = hmac.new(key, b"phoenix-guards", hashlib.sha256).digest()
 
     @staticmethod
