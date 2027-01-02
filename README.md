@@ -57,8 +57,7 @@ always stored in the `wizard_id` payload field, whether encryption is enabled
 or not. With an encryption key, the Redis hash field uses an HMAC digest and
 the payload (including the original ID) is encrypted. This lets
 `get_all_wizards()` recover the original identifiers without relying on the
-hashed Redis field name. The `wizard_id` field is omitted from returned
-payloads.
+hashed Redis field name. The `wizard_id` field is preserved in returned payloads.
 
 The encryption key can be any string or bytes. Valid Fernet keys are used
 directly for compatibility; any other value is converted to a SHA-256 digest
@@ -69,8 +68,9 @@ With a key configured, Redis key suffixes are also HMAC-hashed. The workspace
 namespace itself remains readable, for example
 `my-app:<HMAC-of-wizards>`.
 
-Each payload gets a random number of internal fields. Their names begin with
-`_` and are filtered from returned data. Fields beginning with `_` are
+When encryption is enabled, each payload gets a random number of internal
+padding fields. Their names begin with `_` and are filtered from returned data.
+Without encryption, no padding fields are added. Fields beginning with `_` are
 reserved for internal use.
 
 ### Redis padding
