@@ -194,20 +194,18 @@ class WizardsHavenRedis:
         """Delete a wizard record and return whether it existed."""
         return bool(await self.redis.hdel(self._redis_wizards_key, self._protego.hash(wizard_id)))
 
-    async def get_all_wizards(self) -> dict[str, dict[str, Any]]:
-        """Return all wizard records keyed by their original identifiers."""
+    async def get_wizards(self) -> list[dict[str, Any]]:
+        """Return all wizard payloads without internal padding fields."""
         records = await self.redis.hgetall(self._redis_wizards_key)
-        result = {}
+        payloads = []
 
-        for stored_id, value in records.items():
+        for value in records.values():
             value = value.decode("ascii") if isinstance(value, bytes) else value
             payload = json.loads(self._protego.decrypt(value))
-            if payload.get("_padding"):
-                continue
-            wizard_id = payload.get("wizard_id", payload.get("_wizard_id", stored_id))
-            result[str(wizard_id)] = self._scourgify_payload(payload)
+            if not payload.get("_padding"):
+                payloads.append(self._scourgify_payload(payload))
 
-        return result
+        return payloads
 
     async def promote_to_phoenix_guard(self, identifier: Any) -> str:
         """Add an identifier to the Phoenix Guard set."""
