@@ -68,6 +68,13 @@ class WizardsHavenRedis:
         payload_padding_max_fields: int = PAYLOAD_PADDING_MAX_FIELDS,
         payload_padding_value_bytes: int = PAYLOAD_PADDING_VALUE_BYTES,
     ):
+        if padding < 0:
+            raise ValueError("padding must be zero or greater")
+        if payload_padding_min_fields < 0 or payload_padding_max_fields < payload_padding_min_fields:
+            raise ValueError("invalid payload padding field range")
+        if payload_padding_value_bytes < 1:
+            raise ValueError("payload_padding_value_bytes must be greater than zero")
+
         self.redis = redis
         self.namespace = namespace.rstrip(":")
         self.protego = protego or ProtegoMaxima()
